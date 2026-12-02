@@ -6,27 +6,61 @@ import javax.microedition.lcdui.Command;
 import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Font;
 import javax.microedition.lcdui.Graphics;
+import javax.microedition.lcdui.Image;
 
-/** Full-screen article: title, source, date and the plain-text body. */
-public class ArticleCanvas extends BaseCanvas {
-    private static final class Line {
-        final String text;
-        final Font font;
-        final int color;
+/**
+ * Full-screen reader: headline, the cover picture, the text and any other
+ * pictures the item carries, on a white page.
+ */
+public class ArticleCanvas extends BaseCanvas implements ImageLoader.Listener {
+    private static final int TEXT = 0;
+    private static final int IMAGE = 1;
+    private static final int GAP = 2;
 
-        Line(String text, Font font, int color) {
-            this.text = text;
-            this.font = font;
-            this.color = color;
+    private static final int PLACEHOLDER_H = 96;
+
+    private static final class Block {
+        int kind;
+        String text;
+        Font font;
+        int color;
+        String url;
+        int height;
+        int y;
+
+        static Block line(String text, Font font, int color, int height) {
+            Block block = new Block();
+            block.kind = TEXT;
+            block.text = text;
+            block.font = font;
+            block.color = color;
+            block.height = height;
+            return block;
+        }
+
+        static Block picture(String url, int height) {
+            Block block = new Block();
+            block.kind = IMAGE;
+            block.url = url;
+            block.height = height;
+            return block;
+        }
+
+        static Block gap(int height) {
+            Block block = new Block();
+            block.kind = GAP;
+            block.height = height;
+            return block;
         }
     }
 
     private final Feed feed;
     private final Article article;
-    private final Vector lines = new Vector();
+    private final Vector blocks = new Vector();
     private final Command linkCommand = new Command("Open link", Command.SCREEN, 2);
     private int scrollY;
     private int totalHeight;
+    private int imageWidth = 1;
 
     public ArticleCanvas(SymFeedMidlet midlet, Feed feed, Article article) {
         super(midlet);
@@ -40,51 +74,80 @@ public class ArticleCanvas extends BaseCanvas {
         build();
     }
 
-    private void build() {
-        lines.removeAllElements();
+    private int contentWidth() {
         int width = getWidth() - 2 * Ui.PAD;
+        return width < 20 ? 20 : width;
+    }
 
-        add(article.getTitle(), settings().titleFont(), Ui.INK, width);
-        blank(4);
+    private int imageMaxHeight() {
+        int height = getHeight() / 2;
+        return height < 80 ? 80 : height;
+    }
 
-        String meta = feed.getTitle();
-        String date = Ui.shortDate(article.getDate());
-        if (date.length() > 0) {
-            meta = meta + " · " + date;
+    private void build() {
+        blocks.removeAllElements();
+        imageWidth = contentWidth();
+        int width = imageWidth;
+
+        addText(article.getTitle(), settings().titleFont(), Ui.INK, width);
+        gap(8);
+
+        String[] images = article.getImages();
+        if (images.length > 0) {
+            addPicture(images[0], width);
+            gap(12);
         }
-        add(meta, settings().smallFont(), Ui.ACCENT, width);
-        blank(10);
 
         String body = article.getBody();
         if (body.length() == 0) {
-            body = "This item has no text. Use Options → Open link to read it "
-                    + "in the browser.";
+            addText("This item has no text. Use Options → Open link to read it "
+                    + "in the browser.", settings().bodyFont(), Ui.MUTED, width);
+        } else {
+            addText(body, settings().bodyFont(), Ui.BODY, width);
         }
-        add(body, settings().bodyFont(), 0xd5e2ec, width);
+
+        for (int i = 1; i < images.length; i++) {
+            gap(12);
+            addPicture(images[i], width);
+        }
+        gap(10);
 
         totalHeight = 0;
-        for (int i = 0; i < lines.size(); i++) {
-            Line line = (Line) lines.elementAt(i);
-            totalHeight += line.font.getHeight() + 1;
+        for (int i = 0; i < blocks.size(); i++) {
+            Block block = (Block) blocks.elementAt(i);
+            block.y = totalHeight;
+            totalHeight += block.height;
+        }
+        int max = totalHeight - contentHeight();
+        if (scrollY > max) {
+            scrollY = max < 0 ? 0 : max;
         }
     }
 
-    private void add(String text, Font font, int color, int width) {
+    private void addText(String text, Font font, int color, int width) {
         Vector wrapped = Ui.wrap(text, font, width);
+        int lineHeight = font.getHeight() + 1;
         for (int i = 0; i < wrapped.size(); i++) {
-            lines.addElement(new Line((String) wrapped.elementAt(i), font, color));
+            blocks.addElement(Block.line((String) wrapped.elementAt(i), font,
+                    color, lineHeight));
         }
     }
 
-    private void blank(int height) {
-        int lineHeight = settings().smallFont().getHeight() + 1;
-        int count = height / lineHeight;
-        if (count < 1) {
-            count = 1;
+    private void addPicture(String url, int width) {
+        ImageLoader loader = ImageLoader.getInstance();
+        Image image = loader.getLarge(url, width);
+        if (image == null && loader.isMissing(url, width)) {
+            return;
         }
-        for (int i = 0; i < count; i++) {
-            lines.addElement(new Line("", settings().smallFont(), Ui.BG));
+        if (image == null) {
+            loader.requestLarge(url, width, imageMaxHeight());
         }
+        int height = image == null ? PLACEHOLDER_H : image.getHeight();
+        blocks.addElement(Block.picture(url, height));
+    }
+
+    private void gap(int height) {
+        blocks.addElement(Block.gap(height));
     }
 
     private int maxScroll() {
@@ -108,6 +171,13 @@ public class ArticleCanvas extends BaseCanvas {
         scrollY = 0;
     }
 
+    protected void showNotify() {
+        ImageLoader.getInstance().setListener(this);
+        if (blocks.size() > 0) {
+            build();
+        }
+    }
+
     protected void paint(Graphics g) {
         int w = getWidth();
         int h = getHeight();
@@ -117,20 +187,55 @@ public class ArticleCanvas extends BaseCanvas {
         int top = contentTop();
         int view = contentBottom() - top;
         g.setClip(0, top, w, view);
-        int y = top - scrollY;
-        for (int i = 0; i < lines.size(); i++) {
-            Line line = (Line) lines.elementAt(i);
-            int lineHeight = line.font.getHeight() + 1;
-            if (y + lineHeight >= top && y <= top + view) {
-                g.setFont(line.font);
-                g.setColor(line.color);
-                g.drawString(line.text, Ui.PAD, y, Graphics.TOP | Graphics.LEFT);
+
+        for (int i = 0; i < blocks.size(); i++) {
+            Block block = (Block) blocks.elementAt(i);
+            int y = top + block.y - scrollY;
+            if (y + block.height < top || y > top + view) {
+                continue;
             }
-            y += lineHeight;
+            if (block.kind == TEXT) {
+                g.setFont(block.font);
+                g.setColor(block.color);
+                g.drawString(block.text, Ui.PAD, y, Graphics.TOP | Graphics.LEFT);
+            } else if (block.kind == IMAGE) {
+                drawPicture(g, block, y, w);
+            }
         }
         g.setClip(0, 0, w, h);
-        Ui.scrollbar(g, w - 3, top, view, totalHeight, scrollY, view);
-        Ui.footer(g, "↑↓ scroll · 4/6 page · ← back", w, h);
+
+        Ui.scrollbar(g, w - 4, top, view, totalHeight, scrollY, view);
+        Ui.softkeys(g, "Options", "Back", w, h);
+    }
+
+    private void drawPicture(Graphics g, Block block, int y, int w) {
+        Image image = ImageLoader.getInstance().getLarge(block.url, imageWidth);
+        if (image == null) {
+            int x = Ui.PAD;
+            g.setColor(Ui.PANEL);
+            g.fillRect(x, y, imageWidth, block.height);
+            g.setColor(Ui.LINE);
+            g.drawRect(x, y, imageWidth - 1, block.height - 1);
+            g.setFont(settings().smallFont());
+            g.setColor(Ui.MUTED);
+            g.drawString("Loading picture…", w / 2, y + block.height / 2,
+                    Graphics.TOP | Graphics.HCENTER);
+            return;
+        }
+        int x = Ui.PAD + (imageWidth - image.getWidth()) / 2;
+        g.setColor(Ui.LINE);
+        g.drawRect(x, y, image.getWidth() - 1, image.getHeight() - 1);
+        g.drawImage(image, x, y, Graphics.TOP | Graphics.LEFT);
+    }
+
+    /** Called from the downloader thread: relayout on the UI thread. */
+    public void imageLoaded() {
+        midlet.getDisplay().callSerially(new Runnable() {
+            public void run() {
+                build();
+                repaint();
+            }
+        });
     }
 
     protected void keyPressed(int keyCode) {

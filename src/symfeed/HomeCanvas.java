@@ -136,7 +136,7 @@ public class HomeCanvas extends BaseCanvas {
             g.setColor(Ui.MUTED);
             g.drawString("Options → Add source", w / 2, h / 2,
                     Graphics.TOP | Graphics.HCENTER);
-            Ui.footer(g, "OK open · Options", w, h);
+            Ui.softkeys(g, "Options", "Exit", w, h);
             return;
         }
 
@@ -151,9 +151,9 @@ public class HomeCanvas extends BaseCanvas {
             y += ROW_H;
         }
         g.setClip(0, 0, w, h);
-        Ui.scrollbar(g, w - 3, top, bottom - top, rowCount() * ROW_H, scrollY,
+        Ui.scrollbar(g, w - 4, top, bottom - top, rowCount() * ROW_H, scrollY,
                 bottom - top);
-        Ui.footer(g, "OK open · Options", w, h);
+        Ui.softkeys(g, "Options", "Exit", w, h);
     }
 
     private void drawRow(Graphics g, int row, int y, int w) {

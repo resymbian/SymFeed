@@ -34,7 +34,7 @@ public class InfoCanvas extends BaseCanvas {
                     Graphics.TOP | Graphics.LEFT);
             y += settings().bodyFont().getHeight() + 2;
         }
-        Ui.footer(g, "← back", w, h);
+        Ui.softkeys(g, null, "Back", w, h);
     }
 
     public void commandAction(Command c, Displayable d) {

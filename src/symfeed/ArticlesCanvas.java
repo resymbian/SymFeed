@@ -28,6 +28,7 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
 
     private final Vector items = new Vector();
     private final Vector heights = new Vector();
+    private static final int ROW_PAD = 7;
     private int[] tops = new int[0];
     private int selected;
     private int scrollY;
@@ -111,10 +112,19 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
         }
     }
 
+    private int textX() {
+        return Ui.PAD + Ui.THUMB + 10;
+    }
+
+    private int columnWidth() {
+        int width = getWidth() - textX() - Ui.PAD - 4;
+        return width < 24 ? 24 : width;
+    }
+
     private void recalc() {
         Font titleFont = settings().titleFont();
         Font smallFont = settings().smallFont();
-        int textWidth = getWidth() - (Ui.PAD + Ui.THUMB + 8) - Ui.PAD;
+        int textWidth = columnWidth();
         int total = 0;
         for (int i = 0; i < items.size(); i++) {
             Item item = (Item) items.elementAt(i);
@@ -122,9 +132,9 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
             if (settings().getTitles() == Settings.TITLES_WRAP) {
                 titleLines = Ui.wrap(item.article.getTitle(), titleFont, textWidth).size();
             }
-            int titleHeight = titleLines * (titleFont.getHeight() + 1);
-            int contentHeight = titleHeight + 4 + smallFont.getHeight();
-            int rowHeight = (contentHeight > Ui.THUMB ? contentHeight : Ui.THUMB) + 12;
+            int textHeight = titleLines * (titleFont.getHeight() + 1) + 4
+                    + smallFont.getHeight();
+            int rowHeight = (textHeight > Ui.THUMB ? textHeight : Ui.THUMB) + 2 * ROW_PAD;
             heights.addElement(new Integer(rowHeight));
             total += rowHeight;
         }
@@ -202,7 +212,7 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
             if (loading) {
                 message = "Loading…";
             } else if (error != null) {
-                g.setColor(Ui.ACCENT);
+                g.setColor(Ui.DANGER);
                 message = error;
             } else if (feed == null && midlet.getFeeds().size() == 0) {
                 message = "No sources yet. Add one from Options.";
@@ -216,7 +226,7 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
                         Graphics.TOP | Graphics.HCENTER);
                 y += settings().bodyFont().getHeight() + 1;
             }
-            Ui.footer(g, "Options → Refresh · Back", w, h);
+            Ui.softkeys(g, "Options", "Back", w, h);
             return;
         }
 
@@ -233,13 +243,19 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
             y += rowHeight;
         }
         g.setClip(0, 0, w, h);
-        Ui.scrollbar(g, w - 3, top, view, totalHeight(), scrollY, view);
-        Ui.footer(g, "OK read · ← back", w, h);
+        Ui.scrollbar(g, w - 4, top, view, totalHeight(), scrollY, view);
+        Ui.softkeys(g, "Options", "Back", w, h);
     }
 
     private void drawRow(Graphics g, int index, int y, int rowHeight, int w) {
         Item item = (Item) items.elementAt(index);
         boolean isSelected = index == selected;
+        Font titleFont = settings().titleFont();
+        Font smallFont = settings().smallFont();
+        int textX = textX();
+        int textWidth = columnWidth();
+        int lineHeight = titleFont.getHeight() + 1;
+
         if (isSelected) {
             g.setColor(Ui.SELECTED);
             g.fillRect(0, y, w, rowHeight);
@@ -247,55 +263,63 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
             g.fillRect(0, y, 3, rowHeight);
         }
 
-        int textX = Ui.PAD + Ui.THUMB + 8;
-        int textWidth = w - textX - Ui.PAD;
-        int thumbY = y + (rowHeight - Ui.THUMB) / 2;
-        drawThumb(g, item, Ui.PAD, thumbY);
-
-        int titleY = y + (rowHeight - (settings().titleFont().getHeight() + 4
-                + settings().smallFont().getHeight())) / 2;
-
-        g.setFont(settings().titleFont());
-        g.setColor(Ui.INK);
+        // Every block is measured first so wrapped titles never run over the
+        // source line or into the next row.
+        Vector lines = null;
+        int titleLines = 1;
         if (settings().getTitles() == Settings.TITLES_WRAP) {
-            Vector lines = Ui.wrap(item.article.getTitle(), settings().titleFont(),
-                    textWidth);
-            int lineY = titleY;
+            lines = Ui.wrap(item.article.getTitle(), titleFont, textWidth);
+            titleLines = lines.size();
+        }
+        int textHeight = titleLines * lineHeight + 4 + smallFont.getHeight();
+        int textTop = y + (rowHeight - textHeight) / 2;
+
+        drawThumb(g, item, Ui.PAD, y + (rowHeight - Ui.THUMB) / 2);
+
+        g.setFont(titleFont);
+        g.setColor(Ui.INK);
+        if (lines != null) {
+            int lineY = textTop;
             for (int i = 0; i < lines.size(); i++) {
                 g.drawString((String) lines.elementAt(i), textX, lineY,
                         Graphics.TOP | Graphics.LEFT);
-                lineY += settings().titleFont().getHeight() + 1;
+                lineY += lineHeight;
             }
         } else if (isSelected
-                && Ui.needsMarquee(item.article.getTitle(), settings().titleFont(),
-                        textWidth)) {
-            Ui.marquee(g, item.article.getTitle(), settings().titleFont(), textX,
-                    titleY, textWidth, marqueeOffset);
+                && Ui.needsMarquee(item.article.getTitle(), titleFont, textWidth)) {
+            Ui.marquee(g, item.article.getTitle(), titleFont, textX, textTop,
+                    textWidth, marqueeOffset);
         } else {
-            g.drawString(Ui.clip(item.article.getTitle(), settings().titleFont(),
-                    textWidth), textX, titleY, Graphics.TOP | Graphics.LEFT);
+            g.drawString(Ui.clip(item.article.getTitle(), titleFont, textWidth),
+                    textX, textTop, Graphics.TOP | Graphics.LEFT);
         }
 
-        String meta = metaFor(item);
-        if (meta.length() > 0) {
-            g.setFont(settings().smallFont());
-            g.setColor(isSelected ? Ui.ACCENT : Ui.MUTED);
-            g.drawString(Ui.clip(meta, settings().smallFont(), textWidth), textX,
-                    y + rowHeight - settings().smallFont().getHeight() - 6,
-                    Graphics.TOP | Graphics.LEFT);
-        }
+        drawMeta(g, item, textTop + titleLines * lineHeight + 4, textX, textWidth);
 
         g.setColor(Ui.LINE);
-        g.fillRect(Ui.PAD, y + rowHeight - 1, w - 2 * Ui.PAD, 1);
+        g.fillRect(textX, y + rowHeight - 1, w - textX - Ui.PAD, 1);
     }
 
-    private String metaFor(Item item) {
+    /** Source name on the left, date on the right, never on top of each other. */
+    private void drawMeta(Graphics g, Item item, int y, int x, int width) {
+        Font smallFont = settings().smallFont();
         String date = Ui.shortDate(item.article.getDate());
-        if (feed != null) {
-            return date;
+        String source = feed == null ? item.feed.getTitle() : "";
+
+        g.setFont(smallFont);
+        if (source.length() > 0) {
+            int room = width;
+            if (date.length() > 0) {
+                room = width - smallFont.stringWidth(date) - 10;
+            }
+            g.setColor(Ui.ACCENT);
+            g.drawString(Ui.clip(source, smallFont, room), x, y,
+                    Graphics.TOP | Graphics.LEFT);
         }
-        String source = item.feed.getTitle();
-        return date.length() == 0 ? source : source + " · " + date;
+        if (date.length() > 0) {
+            g.setColor(Ui.MUTED);
+            g.drawString(date, x + width, y, Graphics.TOP | Graphics.RIGHT);
+        }
     }
 
     private void drawThumb(Graphics g, Item item, int x, int y) {
@@ -312,6 +336,8 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
         }
         g.setColor(Ui.PANEL);
         g.fillRect(x, y, Ui.THUMB, Ui.THUMB);
+        g.setColor(Ui.LINE);
+        g.drawRect(x, y, Ui.THUMB - 1, Ui.THUMB - 1);
         String initial = item.feed.getTitle();
         if (initial.length() > 0) {
             initial = initial.substring(0, 1).toUpperCase();
@@ -332,7 +358,7 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
                 || selected < 0 || selected >= items.size()) {
             return false;
         }
-        int textWidth = getWidth() - (Ui.PAD + Ui.THUMB + 8) - Ui.PAD;
+        int textWidth = columnWidth();
         Item item = (Item) items.elementAt(selected);
         return Ui.needsMarquee(item.article.getTitle(), settings().titleFont(),
                 textWidth);
@@ -340,6 +366,7 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
 
     protected void showNotify() {
         shown = true;
+        ImageLoader.getInstance().setListener(this);
         if (settings().getTitles() != Settings.TITLES_SCROLL) {
             return;
         }

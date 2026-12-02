@@ -62,7 +62,7 @@ public class SettingsCanvas extends BaseCanvas {
             y += settings().smallFont().getHeight() + 1;
         }
 
-        Ui.footer(g, "←→ change · OK select · ← back", w, h);
+        Ui.softkeys(g, "Change", "Back", w, h);
     }
 
     private String label(int row) {

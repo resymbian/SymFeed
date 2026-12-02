@@ -8,24 +8,31 @@ A small RSS/Atom reader for keypad phones, built for the Nokia E51
 
 It fetches feeds over HTTP(S) and draws its own full-screen interface: a
 start screen, an aggregated headline list with thumbnails and source names,
-and a clean text reader. No scripts, no ads, no web view.
+and a light, paper-like reader that shows the article pictures. No scripts,
+no ads, no web view.
 
 ## Features
 
-- **Full-screen UI of its own.** Every screen is a canvas with the same dark
-  look: header, scrolling list, thin scrollbar and a key hint. No Symbian
-  forms or soft-key strips in the way.
+- **Full-screen UI of its own.** Every screen is a canvas on a white page:
+  a header, the scrolling list, a thin scrollbar and soft-key labels in the
+  bottom corners (`Options` on the left, `Back`/`Exit` on the right), like the
+  phone's own keys. No Symbian forms or hint lines in the way.
 - **Aggregated feed.** *All sources* mixes every feed round-robin, and each
   row shows the source name next to the title and its picture, so you do not
   have to enter a source to see what is new.
 - **Thumbnails.** Images advertised by the item (`media:thumbnail`,
   `media:content`, image enclosures, Atom image links or the first `<img>` in
   the description) are downloaded lazily and cropped to a square.
+- **Article pictures.** The reader opens with the cover picture and then the
+  other pictures the item carries (`media:content`, image enclosures and every
+  `<img>` in the body, relative URLs resolved), scaled to the screen width.
+  Pictures that fail to download disappear instead of leaving a hole.
 - **Readable text size.** Small / Medium / Large in **Options → Settings**;
   the headline list and the reader both follow it.
 - **Long titles.** Choose how a title that does not fit behaves:
   - *Scroll* (default): the selected title moves like a carousel, in one row.
-  - *Wrap*: the row grows and shows the whole title at once.
+  - *Wrap*: the row grows and shows the whole title at once, with the source
+    and date on their own line below so they never overlap the text.
 - **HTTPS by default.** The new-source box already contains `https://` and
   you can edit it; typing a bare host adds `https://` automatically.
 - **Encoding fixes.** The charset is read from the HTTP header, then from the
@@ -81,6 +88,10 @@ is the case; a bare host defaults to `https://`.
 | | ← | Back to the headlines |
 | Settings | ↑ / ↓ | Move |
 | | ← / → or OK | Change the value / activate |
+
+The bottom bar is drawn by the app: the left label belongs to the phone's
+left key (the Options menu) and the right label to its right key (Back/Exit),
+so no screen needs a line explaining which key does what.
 
 Settings (text size and long-title behaviour) are stored in RMS and apply to
 every source.

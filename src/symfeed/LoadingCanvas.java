@@ -29,7 +29,12 @@ public class LoadingCanvas extends BaseCanvas {
         g.setColor(Ui.INK);
         g.drawString(label.toString(), w / 2, h / 2 - 8,
                 Graphics.TOP | Graphics.HCENTER);
-        Ui.footer(g, "Please wait", w, h);
+        Ui.softkeys(g, null, null, w, h);
+        g.setFont(settings().smallFont());
+        g.setColor(Ui.MUTED);
+        g.drawString("Please wait", w / 2, h - Ui.FOOTER_H
+                + (Ui.FOOTER_H - settings().smallFont().getHeight()) / 2,
+                Graphics.TOP | Graphics.HCENTER);
     }
 
     protected void showNotify() {

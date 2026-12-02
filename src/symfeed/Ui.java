@@ -6,18 +6,21 @@ import javax.microedition.lcdui.Graphics;
 
 /** Shared colours, layout numbers and text helpers for the custom screens. */
 public final class Ui {
-    public static final int BG = 0x0b1117;
-    public static final int PANEL = 0x121b24;
-    public static final int SELECTED = 0x1b2c3a;
-    public static final int INK = 0xe9f1f7;
-    public static final int MUTED = 0x93a6b5;
-    public static final int ACCENT = 0x3ddc97;
-    public static final int LINE = 0x1c2a36;
+    // A light, paper-like reader: white page, near-black ink, one blue accent.
+    public static final int BG = 0xffffff;
+    public static final int PANEL = 0xf4f5f7;
+    public static final int SELECTED = 0xeaf1fd;
+    public static final int INK = 0x15181c;
+    public static final int BODY = 0x24292f;
+    public static final int MUTED = 0x6b7280;
+    public static final int ACCENT = 0x1f5fd0;
+    public static final int DANGER = 0xb42318;
+    public static final int LINE = 0xe3e6ea;
 
-    public static final int HEADER_H = 24;
-    public static final int FOOTER_H = 16;
+    public static final int HEADER_H = 26;
+    public static final int FOOTER_H = 22;
     public static final int PAD = 8;
-    public static final int THUMB = 44;
+    public static final int THUMB = 46;
 
     private Ui() {
     }
@@ -28,31 +31,69 @@ public final class Ui {
     }
 
     public static void header(Graphics g, String title, String right, int w) {
-        g.setColor(PANEL);
+        g.setColor(BG);
         g.fillRect(0, 0, w, HEADER_H);
         g.setColor(LINE);
         g.fillRect(0, HEADER_H - 1, w, 1);
 
         Font font = Font.getFont(Font.FACE_PROPORTIONAL, Font.STYLE_BOLD,
-                Font.SIZE_SMALL);
+                Font.SIZE_MEDIUM);
         g.setFont(font);
         g.setColor(INK);
-        g.drawString(clip(title, font, w - 24), PAD, 6, Graphics.TOP | Graphics.LEFT);
+        int rightWidth = 0;
         if (right != null && right.length() > 0) {
-            g.setFont(Font.getFont(Font.FACE_PROPORTIONAL, Font.STYLE_PLAIN,
-                    Font.SIZE_SMALL));
+            Font small = Font.getFont(Font.FACE_PROPORTIONAL, Font.STYLE_PLAIN,
+                    Font.SIZE_SMALL);
+            rightWidth = small.stringWidth(right) + 14;
+        }
+        g.drawString(clip(title, font, w - PAD * 2 - rightWidth), PAD,
+                (HEADER_H - font.getHeight()) / 2, Graphics.TOP | Graphics.LEFT);
+        if (rightWidth > 0) {
+            Font small = Font.getFont(Font.FACE_PROPORTIONAL, Font.STYLE_PLAIN,
+                    Font.SIZE_SMALL);
+            g.setFont(small);
             g.setColor(MUTED);
-            g.drawString(right, w - PAD, 6, Graphics.TOP | Graphics.RIGHT);
+            g.drawString(right, w - PAD, (HEADER_H - small.getHeight()) / 2,
+                    Graphics.TOP | Graphics.RIGHT);
         }
     }
 
-    public static void footer(Graphics g, String hint, int w, int h) {
+    /**
+     * Soft-key labels in the bottom corners, the way the phone shows its own
+     * left and right keys: "Options" on the left, "Back" on the right.
+     */
+    public static void softkeys(Graphics g, String left, String right, int w, int h) {
+        int top = h - FOOTER_H;
+        g.setColor(PANEL);
+        g.fillRect(0, top, w, FOOTER_H);
         g.setColor(LINE);
-        g.fillRect(0, h - FOOTER_H, w, 1);
-        g.setFont(Font.getFont(Font.FACE_PROPORTIONAL, Font.STYLE_PLAIN,
-                Font.SIZE_SMALL));
-        g.setColor(MUTED);
-        g.drawString(hint, w / 2, h - FOOTER_H + 3, Graphics.TOP | Graphics.HCENTER);
+        g.fillRect(0, top, w, 1);
+
+        Font font = Font.getFont(Font.FACE_PROPORTIONAL, Font.STYLE_BOLD,
+                Font.SIZE_SMALL);
+        g.setFont(font);
+        int pillH = font.getHeight() + 6;
+        int pillY = top + (FOOTER_H - pillH) / 2;
+        if (left != null && left.length() > 0) {
+            pill(g, left, PAD / 2 + 2, pillY, font, pillH, false);
+        }
+        if (right != null && right.length() > 0) {
+            pill(g, right, w - PAD / 2 - 2, pillY, font, pillH, true);
+        }
+    }
+
+    private static void pill(Graphics g, String label, int edgeX, int y,
+            Font font, int height, boolean alignRight) {
+        int width = font.stringWidth(label) + 14;
+        int x = alignRight ? edgeX - width : edgeX;
+        g.setColor(BG);
+        g.fillRoundRect(x, y, width, height, height, height);
+        g.setColor(LINE);
+        g.drawRoundRect(x, y, width, height, height, height);
+        g.setColor(INK);
+        g.setFont(font);
+        g.drawString(label, x + width / 2, y + (height - font.getHeight()) / 2,
+                Graphics.TOP | Graphics.HCENTER);
     }
 
     public static void scrollbar(Graphics g, int x, int top, int h, int content,
@@ -66,10 +107,10 @@ public final class Ui {
         }
         int max = content - viewport;
         int pos = top + y * (h - bar) / max;
-        g.setColor(LINE);
-        g.fillRect(x, top, 2, h);
-        g.setColor(ACCENT);
-        g.fillRect(x, pos, 2, bar);
+        g.setColor(PANEL);
+        g.fillRect(x, top, 3, h);
+        g.setColor(0xc3c8cf);
+        g.fillRect(x, pos, 3, bar);
     }
 
     public static Vector wrap(String text, Font font, int width) {
@@ -161,6 +202,9 @@ public final class Ui {
 
     public static String clip(String text, Font font, int width) {
         if (text == null) {
+            return "";
+        }
+        if (width <= 0) {
             return "";
         }
         if (font.stringWidth(text) <= width) {

@@ -90,15 +90,16 @@ public final class FeedParser {
             String blockLower = asciiLower(block);
             String itemTitle = text(block, "title", blockLower, true);
             String link = link(block, blockLower);
-            String body = text(block, "content:encoded", blockLower, false);
+            Vector bodyImages = new Vector();
+            String body = text(block, "content:encoded", blockLower, false, bodyImages);
             if (body.length() == 0) {
-                body = text(block, "content", blockLower, false);
+                body = text(block, "content", blockLower, false, bodyImages);
             }
             if (body.length() == 0) {
-                body = text(block, "description", blockLower, false);
+                body = text(block, "description", blockLower, false, bodyImages);
             }
             if (body.length() == 0) {
-                body = text(block, "summary", blockLower, false);
+                body = text(block, "summary", blockLower, false, bodyImages);
             }
             if (body.length() > MAX_BODY) {
                 body = body.substring(0, MAX_BODY) + "\u2026";
@@ -117,7 +118,17 @@ public final class FeedParser {
             if (itemTitle.length() == 0 && body.length() == 0) {
                 continue;
             }
-            articles.addElement(new Article(itemTitle, link, body, date, image));
+            mediaImages(block, blockLower, bodyImages);
+            String base = response.getFinalUrl() == null ? url
+                    : response.getFinalUrl();
+            Vector images = resolveImages(bodyImages, base, link);
+            if (image.length() > 0) {
+                image = resolveUrl(image, base);
+            } else if (images.size() > 0) {
+                image = (String) images.elementAt(0);
+            }
+            articles.addElement(new Article(itemTitle, link, body, date, image,
+                    images));
         }
 
         Feed feed = new Feed(url, title);
@@ -386,6 +397,12 @@ public final class FeedParser {
     }
 
     private static String text(String block, String tag, String lower, boolean inline) {
+        return text(block, tag, lower, inline, null);
+    }
+
+    /** Also collects the <img> URLs inside the element into {@code images}. */
+    private static String text(String block, String tag, String lower, boolean inline,
+            Vector images) {
         int start = indexOfTag(lower, tag, 0);
         if (start < 0) {
             return "";
@@ -398,7 +415,7 @@ public final class FeedParser {
         if (close < 0) {
             return "";
         }
-        return clean(block.substring(openEnd + 1, close), inline);
+        return clean(block.substring(openEnd + 1, close), inline, images);
     }
 
     private static int indexOfTag(String lower, String tag, int from) {
@@ -502,9 +519,161 @@ public final class FeedParser {
                 || lower.indexOf(".webp") >= 0 || lower.indexOf(".bmp") >= 0;
     }
 
+    // --- pictures -----------------------------------------------------------
+
+    private static final int MAX_IMAGES = 5;
+
+    /** <img src> inside an item body (CDATA or escaped HTML). */
+    private static void collectImageTags(String html, Vector out) {
+        if (out == null) {
+            return;
+        }
+        String lower = asciiLower(html);
+        int pos = 0;
+        while (pos < lower.length() && out.size() < MAX_IMAGES * 2) {
+            int start = indexOfTag(lower, "img", pos);
+            if (start < 0) {
+                return;
+            }
+            int end = lower.indexOf('>', start);
+            if (end < 0) {
+                return;
+            }
+            String tag = html.substring(start, end);
+            String url = attribute(tag, "src");
+            if (url.length() == 0) {
+                url = attribute(tag, "data-src");
+            }
+            addCandidate(out, url);
+            pos = end + 1;
+        }
+    }
+
+    /** media:content, media:thumbnail, image enclosures and image links. */
+    private static void mediaImages(String block, String lower, Vector out) {
+        collectTagImages(block, lower, "media:content", true, out);
+        collectTagImages(block, lower, "media:thumbnail", false, out);
+        collectTagImages(block, lower, "enclosure", true, out);
+        collectTagImages(block, lower, "link", true, out);
+    }
+
+    private static void collectTagImages(String block, String lower, String tag,
+            boolean requireImage, Vector out) {
+        int start = indexOfTag(lower, tag, 0);
+        while (start >= 0 && out.size() < MAX_IMAGES * 2) {
+            int end = lower.indexOf('>', start);
+            if (end < 0) {
+                return;
+            }
+            String tagText = block.substring(start, end);
+            String tagLower = asciiLower(tagText);
+            String url = attribute(tagText, "url");
+            if (url.length() == 0) {
+                url = attribute(tagText, "src");
+            }
+            if (url.length() == 0) {
+                url = attribute(tagText, "href");
+            }
+            boolean imageType = tagLower.indexOf("image/") >= 0
+                    || tagLower.indexOf(".jpg") >= 0
+                    || tagLower.indexOf(".jpeg") >= 0
+                    || tagLower.indexOf(".png") >= 0
+                    || tagLower.indexOf(".gif") >= 0
+                    || tagLower.indexOf(".webp") >= 0;
+            if (url.length() > 0 && (!requireImage || imageType
+                    || looksLikeImage(url))) {
+                addCandidate(out, url);
+            }
+            start = indexOfTag(lower, tag, end);
+        }
+    }
+
+    /** Relative src attributes are common on blogs; make them absolute. */
+    private static Vector resolveImages(Vector found, String base, String itemLink) {
+        Vector out = new Vector();
+        for (int i = 0; i < found.size() && out.size() < MAX_IMAGES; i++) {
+            String raw = (String) found.elementAt(i);
+            String url = resolveUrl(raw, base);
+            if (url.length() == 0 && itemLink != null) {
+                url = resolveUrl(raw, itemLink);
+            }
+            addImage(out, url);
+        }
+        return out;
+    }
+
+    private static String resolveUrl(String url, String base) {
+        if (url == null) {
+            return "";
+        }
+        String value = url.trim();
+        if (value.length() == 0) {
+            return "";
+        }
+        String lower = asciiLower(value);
+        if (lower.startsWith("http://") || lower.startsWith("https://")) {
+            return value;
+        }
+        if (base == null || base.length() == 0) {
+            return value;
+        }
+        int scheme = base.indexOf("://");
+        if (scheme < 0) {
+            return value;
+        }
+        if (value.startsWith("//")) {
+            return base.substring(0, scheme + 1) + value;
+        }
+        if (value.startsWith("/")) {
+            int slash = base.indexOf('/', scheme + 3);
+            String host = slash < 0 ? base : base.substring(0, slash);
+            return host + value;
+        }
+        int lastSlash = base.lastIndexOf('/');
+        if (lastSlash > scheme + 2) {
+            return base.substring(0, lastSlash + 1) + value;
+        }
+        return base + "/" + value;
+    }
+
+    private static void addCandidate(Vector out, String url) {
+        if (out == null || url == null) {
+            return;
+        }
+        String value = url.trim();
+        if (value.length() == 0 || out.contains(value)) {
+            return;
+        }
+        String lower = asciiLower(value);
+        if (lower.startsWith("data:") || lower.indexOf("feedburner") >= 0
+                || lower.indexOf("doubleclick") >= 0
+                || lower.indexOf("scorecardresearch") >= 0) {
+            return;
+        }
+        out.addElement(value);
+    }
+
+    private static void addImage(Vector out, String url) {
+        if (url == null || out.size() >= MAX_IMAGES) {
+            return;
+        }
+        String value = url.trim();
+        String lower = asciiLower(value);
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+            return;
+        }
+        if (!out.contains(value)) {
+            out.addElement(value);
+        }
+    }
+
     // --- text cleanup -------------------------------------------------------
 
     private static String clean(String raw, boolean inline) {
+        return clean(raw, inline, null);
+    }
+
+    private static String clean(String raw, boolean inline, Vector images) {
         String text = raw;
         text = replace(text, "<![CDATA[", "");
         text = replace(text, "]]>", "");
@@ -514,6 +683,7 @@ public final class FeedParser {
         text = decodeEntities(text);
         text = removeElement(text, "script");
         text = removeElement(text, "style");
+        collectImageTags(text, images);
 
         text = replaceIgnoreCase(text, "<br", "\n<br");
         text = replaceIgnoreCase(text, "</p>", "\n");
