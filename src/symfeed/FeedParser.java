@@ -371,7 +371,10 @@ public final class FeedParser {
             }
             int close = lower.indexOf("</link>", tagEnd);
             if (close < 0 || tagLower.indexOf("href=") >= 0) {
-                return "";
+                // Not the alternate link (Atom <link rel="self" ...> and the
+                // like): keep looking.
+                start = indexOfTag(lower, "link", tagEnd);
+                continue;
             }
             String inner = clean(block.substring(tagEnd + 1, close), true);
             if (inner.length() > 0) {
