@@ -43,13 +43,22 @@ public final class Http {
     }
 
     public static Response get(String url) throws IOException {
+        return get(url, MAX_BYTES);
+    }
+
+    /** Raw body for small extra resources such as article thumbnails. */
+    public static byte[] getBytes(String url, int maxBytes) throws IOException {
+        return get(url, maxBytes).getBody();
+    }
+
+    public static Response get(String url, int maxBytes) throws IOException {
         String current = url;
         for (int redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
             HttpConnection connection = null;
             try {
                 connection = (HttpConnection) Connector.open(current, Connector.READ, true);
                 connection.setRequestMethod(HttpConnection.GET);
-                connection.setRequestProperty("User-Agent", "symfeed/1.0 (resymbian)");
+                connection.setRequestProperty("User-Agent", "symfeed/1.1 (resymbian)");
                 connection.setRequestProperty("Accept",
                         "application/rss+xml, application/atom+xml, application/xml, text/xml, */*");
 
@@ -78,8 +87,9 @@ public final class Http {
                     int read;
                     while ((read = in.read(buffer)) > 0) {
                         total += read;
-                        if (total > MAX_BYTES) {
-                            throw new IOException("feed is larger than 512 KB");
+                        if (total > maxBytes) {
+                            throw new IOException("response is larger than "
+                                    + (maxBytes / 1024) + " KB");
                         }
                         out.write(buffer, 0, read);
                     }

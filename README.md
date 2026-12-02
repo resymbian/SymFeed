@@ -6,23 +6,37 @@ A small RSS/Atom reader for keypad phones, built for the Nokia E51
 (240×320, MIDP 2.0 / CLDC 1.1) and the rest of the
 [resymbian](https://github.com/resymbian) collection.
 
-It fetches feeds over HTTP(S), shows a clean headline list, and renders each
-item as wrapped, readable text with the HTML removed. No scripts, no ads, no
-web view.
+It fetches feeds over HTTP(S) and draws its own full-screen interface: a
+start screen, an aggregated headline list with thumbnails and source names,
+and a clean text reader. No scripts, no ads, no web view.
 
 ## Features
 
-- **Add any RSS 2.0 / Atom source** by URL. The feed title is read from the
-  feed and stored with the source.
+- **Full-screen UI of its own.** Every screen is a canvas with the same dark
+  look: header, scrolling list, thin scrollbar and a key hint. No Symbian
+  forms or soft-key strips in the way.
+- **Aggregated feed.** *All sources* mixes every feed round-robin, and each
+  row shows the source name next to the title and its picture, so you do not
+  have to enter a source to see what is new.
+- **Thumbnails.** Images advertised by the item (`media:thumbnail`,
+  `media:content`, image enclosures, Atom image links or the first `<img>` in
+  the description) are downloaded lazily and cropped to a square.
+- **Readable text size.** Small / Medium / Large in **Options → Settings**;
+  the headline list and the reader both follow it.
+- **Long titles.** Choose how a title that does not fit behaves:
+  - *Scroll* (default): the selected title moves like a carousel, in one row.
+  - *Wrap*: the row grows and shows the whole title at once.
+- **HTTPS by default.** The new-source box already contains `https://` and
+  you can edit it; typing a bare host adds `https://` automatically.
+- **Encoding fixes.** The charset is read from the HTTP header, then from the
+  XML declaration; if they lie, the bytes decide (UTF-8 validation, Windows-1252
+  fallback). Named HTML entities (`&ntilde;`, `&eacute;`, curly quotes, dashes)
+  are decoded too.
 - **Source management**: add, remove, refresh one or refresh all. Sources are
   kept on the phone in RMS, so they survive closing the app.
-- **Readable articles**: title, source, date and plain-text body (paragraphs
-  and line breaks preserved, HTML stripped, entities decoded).
 - **Forgiving parser**: handles RSS 2.0, RSS 1.0 style `<item>` blocks, Atom,
   CDATA, `content:encoded`, escaped HTML, unescaped ampersands and the common
   date tags. No external XML library, so the JAR stays small.
-- **Sane limits**: 25 items per feed, 4,000 characters per article, 512 KB per
-  download.
 
 ## Install
 
@@ -33,32 +47,43 @@ web view.
 
 ## Using sources
 
-Paste the feed URL, for example:
+Open **Options → Add source**; the field is already filled with `https://`.
+Type the rest of the feed URL, for example:
 
 ```
 https://hnrss.org/frontpage
-http://feeds.bbci.co.uk/news/rss.xml
+https://feeds.bbci.co.uk/news/rss.xml
 ```
 
 The app fetches it immediately to check that it is a feed and to read its
 title. `https://` depends on the phone's TLS support: S60 3rd Edition firmware
-often cannot negotiate modern certificates/ciphers, so an `http://` mirror is
-the reliable choice on an E51.
+often cannot negotiate modern certificates/ciphers, so for an old handset an
+`http://` URL may still be the only one that works. Edit the prefix when that
+is the case; a bare host defaults to `https://`.
 
 ## Controls
 
 | Screen | Key / menu | Action |
 | --- | --- | --- |
-| Sources | OK | Open the selected source |
-| Sources | Options → Add source | Add an RSS/Atom URL |
-| Sources | Options → Refresh all | Fetch every source |
-| Sources | Options → Remove | Delete a source (asks first) |
-| Sources | Options → About / Exit | Info / close the app |
-| Articles | OK | Read the item |
-| | Options → Refresh | Reload this source |
-| | Back | Return to the sources |
-| Article | Back | Return to the headline list |
-| | Options → Open link | Hand the item URL to the phone browser |
+| Sources | D-pad ↑ / ↓ | Move the selection |
+| | OK | Open *All sources* or the selected source |
+| | `1`–`9` | Jump to a row |
+| | `*` | Refresh every source |
+| | Options | Add source, Refresh all, Settings, Remove source, About, Exit |
+| Headlines | D-pad ↑ / ↓ | Move the selection (long titles scroll when selected) |
+| | OK | Read the item |
+| | ← (D-pad left) | Back to the sources |
+| | `*` | Refresh this view |
+| | Options | Open, Refresh, Back |
+| Article | D-pad ↑ / ↓ or `2` / `8` | Scroll |
+| | `4` / `6` | Page up / down |
+| | OK / Options → Open link | Hand the item URL to the phone browser |
+| | ← | Back to the headlines |
+| Settings | ↑ / ↓ | Move |
+| | ← / → or OK | Change the value / activate |
+
+Settings (text size and long-title behaviour) are stored in RMS and apply to
+every source.
 
 ## Build
 
@@ -86,8 +111,10 @@ publishes the JAR, JAD and `SHA256SUMS` to the release tagged `v<version>`.
 
 ## Notes
 
-- Text is stored in memory per feed; nothing is cached to disk beyond the
-  source list.
+- Articles live in memory per source; the source list and settings are the
+  only things stored on the phone.
+- Thumbnails are cached in memory (up to 60) and skipped when the phone runs
+  out of heap.
 - Feeds that return only a headline with no description show a short
   "open the link" hint.
 - `http://` and `https://` permissions are optional in the JAD so the app can
