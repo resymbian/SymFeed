@@ -1,15 +1,22 @@
 package symfeed;
 
 import javax.microedition.lcdui.Canvas;
-import javax.microedition.lcdui.Command;
-import javax.microedition.lcdui.CommandListener;
-import javax.microedition.lcdui.Displayable;
 
-/** Full-screen canvas base: no Symbian chrome, shared margins and commands. */
-abstract class BaseCanvas extends Canvas implements CommandListener {
+/**
+ * Full-screen canvas base.
+ *
+ * The phone's soft keys are handled as ordinary key presses instead of MIDP
+ * Commands: when a full-screen Canvas carries commands, S60 folds all of them
+ * into one Options menu, so the custom "Options"/"Back" labels at the bottom
+ * would lie and both soft keys would open the same menu. With no commands,
+ * KEY_DEVICE1 (-6) and KEY_DEVICE2 (-7) arrive here and can do exactly what
+ * the footer says.
+ */
+abstract class BaseCanvas extends Canvas {
+    protected static final int SOFTKEY_LEFT = -6;   // EKeyDevice1 / left soft key
+    protected static final int SOFTKEY_RIGHT = -7;  // EKeyDevice2 / right soft key
+
     protected final SymFeedMidlet midlet;
-    protected final Command openCommand = new Command("Open", Command.OK, 1);
-    protected final Command backCommand = new Command("Back", Command.BACK, 1);
 
     BaseCanvas(SymFeedMidlet midlet) {
         this.midlet = midlet;
@@ -42,5 +49,26 @@ abstract class BaseCanvas extends Canvas implements CommandListener {
 
     protected int action(int keyCode) {
         return getGameAction(keyCode);
+    }
+
+    /** Called at the top of each screen's keyPressed. */
+    protected boolean handleSoftkey(int keyCode) {
+        if (keyCode == SOFTKEY_LEFT) {
+            onLeftSoftkey();
+            return true;
+        }
+        if (keyCode == SOFTKEY_RIGHT) {
+            onRightSoftkey();
+            return true;
+        }
+        return false;
+    }
+
+    /** Left soft key: the action named in the footer (Options, Change, ...). */
+    protected void onLeftSoftkey() {
+    }
+
+    /** Right soft key: normally Back or Exit. */
+    protected void onRightSoftkey() {
     }
 }

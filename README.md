@@ -20,6 +20,10 @@ no ads, no web view.
 - **Aggregated feed.** *All sources* mixes every feed round-robin, and each
   row shows the source name next to the title and its picture, so you do not
   have to enter a source to see what is new.
+- **Two list layouts.** *Photo left* (default) keeps the square thumbnail
+  beside the headline; **Photo above** puts the lead picture across the row
+  and the headline, source and date underneath it. Switch with **Options →
+  Settings → News layout**.
 - **Thumbnails.** Images advertised by the item (`media:thumbnail`,
   `media:content`, image enclosures, Atom image links or the first `<img>` in
   the description) are downloaded lazily and cropped to a square.
@@ -76,25 +80,29 @@ is the case; a bare host defaults to `https://`.
 | | OK | Open *All sources* or the selected source |
 | | `1`–`9` | Jump to a row |
 | | `*` | Refresh every source |
-| | Options | Add source, Refresh all, Settings, Remove source, About, Exit |
+| | Options (left key) | Add source, Refresh all, Settings, Remove source, About, Exit |
+| | Exit (right key) | Close the app |
 | Headlines | D-pad ↑ / ↓ | Move the selection (long titles scroll when selected) |
 | | OK | Read the item |
 | | ← (D-pad left) | Back to the sources |
 | | `*` | Refresh this view |
-| | Options | Open, Refresh, Back |
+| | Options (left key) | Open, Refresh, Back |
+| | Back (right key) | Back to the sources |
 | Article | D-pad ↑ / ↓ or `2` / `8` | Scroll |
 | | `4` / `6` | Page up / down |
 | | OK / Options → Open link | Hand the item URL to the phone browser |
-| | ← | Back to the headlines |
+| | ← or Back (right key) | Back to the headlines |
 | Settings | ↑ / ↓ | Move |
 | | ← / → or OK | Change the value / activate |
+| | Change (left key) | Change the selected value |
+| | Back (right key) | Back to the sources |
 
 The bottom bar is drawn by the app: the left label belongs to the phone's
 left key (the Options menu) and the right label to its right key (Back/Exit),
 so no screen needs a line explaining which key does what.
 
-Settings (text size and long-title behaviour) are stored in RMS and apply to
-every source.
+Settings (text size, long-title behaviour and the news layout) are stored in
+RMS and apply to every source.
 
 ## Build
 

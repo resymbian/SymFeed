@@ -1,8 +1,6 @@
 package symfeed;
 
 import java.util.Vector;
-import javax.microedition.lcdui.Command;
-import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Graphics;
 
 /** Plain full-screen text page (about). */
@@ -14,8 +12,6 @@ public class InfoCanvas extends BaseCanvas {
         super(midlet);
         this.title = title;
         this.body = body;
-        addCommand(backCommand);
-        setCommandListener(this);
     }
 
     protected void paint(Graphics g) {
@@ -37,9 +33,11 @@ public class InfoCanvas extends BaseCanvas {
         Ui.softkeys(g, null, "Back", w, h);
     }
 
-    public void commandAction(Command c, Displayable d) {
-        if (c == backCommand) {
-            midlet.showHome();
-        }
+    protected void onRightSoftkey() {
+        midlet.showHome();
+    }
+
+    protected void keyPressed(int keyCode) {
+        handleSoftkey(keyCode);
     }
 }

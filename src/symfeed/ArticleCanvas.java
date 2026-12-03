@@ -2,8 +2,6 @@ package symfeed;
 
 import java.util.Vector;
 import javax.microedition.io.ConnectionNotFoundException;
-import javax.microedition.lcdui.Command;
-import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Font;
 import javax.microedition.lcdui.Graphics;
 import javax.microedition.lcdui.Image;
@@ -57,7 +55,6 @@ public class ArticleCanvas extends BaseCanvas implements ImageLoader.Listener {
     private final Feed feed;
     private final Article article;
     private final Vector blocks = new Vector();
-    private final Command linkCommand = new Command("Open link", Command.SCREEN, 2);
     private int scrollY;
     private int totalHeight;
     private int imageWidth = 1;
@@ -66,11 +63,6 @@ public class ArticleCanvas extends BaseCanvas implements ImageLoader.Listener {
         super(midlet);
         this.feed = feed;
         this.article = article;
-        addCommand(backCommand);
-        if (article.getLink().length() > 0) {
-            addCommand(linkCommand);
-        }
-        setCommandListener(this);
         build();
     }
 
@@ -238,7 +230,35 @@ public class ArticleCanvas extends BaseCanvas implements ImageLoader.Listener {
         });
     }
 
+    private void openMenu() {
+        Vector menu = new Vector();
+        if (article.getLink().length() > 0) {
+            menu.addElement(new MenuCanvas.Item("Open link", new Runnable() {
+                public void run() {
+                    openLink();
+                }
+            }));
+        }
+        menu.addElement(new MenuCanvas.Item("Back", new Runnable() {
+            public void run() {
+                midlet.backToArticles(feed);
+            }
+        }));
+        midlet.getDisplay().setCurrent(new MenuCanvas(midlet, this, menu));
+    }
+
+    protected void onLeftSoftkey() {
+        openMenu();
+    }
+
+    protected void onRightSoftkey() {
+        midlet.backToArticles(feed);
+    }
+
     protected void keyPressed(int keyCode) {
+        if (handleSoftkey(keyCode)) {
+            return;
+        }
         int action = action(keyCode);
         int step = settings().bodyFont().getHeight() + 1;
         if (action == UP) {
@@ -283,11 +303,4 @@ public class ArticleCanvas extends BaseCanvas implements ImageLoader.Listener {
         }
     }
 
-    public void commandAction(Command c, Displayable d) {
-        if (c == backCommand) {
-            midlet.backToArticles(feed);
-        } else if (c == linkCommand) {
-            openLink();
-        }
-    }
 }

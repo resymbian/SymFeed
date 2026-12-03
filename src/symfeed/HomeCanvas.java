@@ -1,8 +1,6 @@
 package symfeed;
 
 import java.util.Vector;
-import javax.microedition.lcdui.Command;
-import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Graphics;
 
 /**
@@ -12,27 +10,12 @@ import javax.microedition.lcdui.Graphics;
 public class HomeCanvas extends BaseCanvas {
     private static final int ROW_H = 42;
 
-    private final Command addCommand = new Command("Add source", Command.SCREEN, 1);
-    private final Command refreshCommand = new Command("Refresh all", Command.SCREEN, 2);
-    private final Command settingsCommand = new Command("Settings", Command.SCREEN, 3);
-    private final Command removeCommand = new Command("Remove source", Command.SCREEN, 4);
-    private final Command aboutCommand = new Command("About", Command.SCREEN, 5);
-    private final Command exitCommand = new Command("Exit", Command.EXIT, 6);
-
     private int selected;
     private int scrollY;
     private boolean refreshing;
 
     public HomeCanvas(SymFeedMidlet midlet) {
         super(midlet);
-        addCommand(openCommand);
-        addCommand(addCommand);
-        addCommand(refreshCommand);
-        addCommand(settingsCommand);
-        addCommand(removeCommand);
-        addCommand(aboutCommand);
-        addCommand(exitCommand);
-        setCommandListener(this);
     }
 
     private int rowCount() {
@@ -193,7 +176,58 @@ public class HomeCanvas extends BaseCanvas {
         g.fillRect(Ui.PAD, y + ROW_H - 1, w - 2 * Ui.PAD, 1);
     }
 
+    private void openMenu() {
+        Vector items = new Vector();
+        items.addElement(new MenuCanvas.Item("Open", new Runnable() {
+            public void run() {
+                open(selected);
+            }
+        }));
+        items.addElement(new MenuCanvas.Item("Add source", new Runnable() {
+            public void run() {
+                midlet.newSource();
+            }
+        }));
+        items.addElement(new MenuCanvas.Item("Refresh all", new Runnable() {
+            public void run() {
+                midlet.refreshAll(HomeCanvas.this);
+            }
+        }));
+        items.addElement(new MenuCanvas.Item("Remove source", new Runnable() {
+            public void run() {
+                midlet.confirmRemove(feedAt(selected));
+            }
+        }));
+        items.addElement(new MenuCanvas.Item("Settings", new Runnable() {
+            public void run() {
+                midlet.showSettings();
+            }
+        }));
+        items.addElement(new MenuCanvas.Item("About", new Runnable() {
+            public void run() {
+                midlet.showAbout();
+            }
+        }));
+        items.addElement(new MenuCanvas.Item("Exit", new Runnable() {
+            public void run() {
+                midlet.exit();
+            }
+        }));
+        midlet.getDisplay().setCurrent(new MenuCanvas(midlet, this, items));
+    }
+
+    protected void onLeftSoftkey() {
+        openMenu();
+    }
+
+    protected void onRightSoftkey() {
+        midlet.exit();
+    }
+
     protected void keyPressed(int keyCode) {
+        if (handleSoftkey(keyCode)) {
+            return;
+        }
         int action = action(keyCode);
         if (action == UP) {
             move(-1);
@@ -222,23 +256,4 @@ public class HomeCanvas extends BaseCanvas {
         }
     }
 
-    public void commandAction(Command c, Displayable d) {
-        if (c == openCommand) {
-            open(selected);
-        } else if (c == addCommand) {
-            midlet.newSource();
-        } else if (c == refreshCommand) {
-            midlet.refreshAll(this);
-        } else if (c == settingsCommand) {
-            midlet.showSettings();
-        } else if (c == aboutCommand) {
-            midlet.showAbout();
-        } else if (c == exitCommand) {
-            midlet.exit();
-        } else if (c == removeCommand) {
-            midlet.confirmRemove(feedAt(selected));
-        } else if (c == backCommand) {
-            midlet.exit();
-        }
-    }
 }

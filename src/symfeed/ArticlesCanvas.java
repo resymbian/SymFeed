@@ -1,8 +1,6 @@
 package symfeed;
 
 import java.util.Vector;
-import javax.microedition.lcdui.Command;
-import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Font;
 import javax.microedition.lcdui.Graphics;
 import javax.microedition.lcdui.Image;
@@ -23,8 +21,10 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
         }
     }
 
+    private static final int PHOTO_H = 96;
+    private static final int PHOTO_GAP = 6;
+
     private final Feed feed;
-    private final Command refreshCommand = new Command("Refresh", Command.SCREEN, 2);
 
     private final Vector items = new Vector();
     private final Vector heights = new Vector();
@@ -41,10 +41,6 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
     public ArticlesCanvas(SymFeedMidlet midlet, Feed feed) {
         super(midlet);
         this.feed = feed;
-        addCommand(openCommand);
-        addCommand(refreshCommand);
-        addCommand(backCommand);
-        setCommandListener(this);
         ImageLoader.getInstance().setListener(this);
         rebuild();
     }
@@ -128,13 +124,22 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
         int total = 0;
         for (int i = 0; i < items.size(); i++) {
             Item item = (Item) items.elementAt(i);
-            int titleLines = 1;
-            if (settings().getTitles() == Settings.TITLES_WRAP) {
-                titleLines = Ui.wrap(item.article.getTitle(), titleFont, textWidth).size();
+            int rowHeight;
+            if (photoAbove(item)) {
+                int titleLines = Ui.wrap(item.article.getTitle(), titleFont,
+                        getWidth() - 2 * Ui.PAD).size();
+                int textHeight = titleLines * (titleFont.getHeight() + 1) + 4
+                        + smallFont.getHeight();
+                rowHeight = PHOTO_H + PHOTO_GAP + textHeight + 2 * ROW_PAD;
+            } else {
+                int titleLines = 1;
+                if (settings().getTitles() == Settings.TITLES_WRAP) {
+                    titleLines = Ui.wrap(item.article.getTitle(), titleFont, textWidth).size();
+                }
+                int textHeight = titleLines * (titleFont.getHeight() + 1) + 4
+                        + smallFont.getHeight();
+                rowHeight = (textHeight > Ui.THUMB ? textHeight : Ui.THUMB) + 2 * ROW_PAD;
             }
-            int textHeight = titleLines * (titleFont.getHeight() + 1) + 4
-                    + smallFont.getHeight();
-            int rowHeight = (textHeight > Ui.THUMB ? textHeight : Ui.THUMB) + 2 * ROW_PAD;
             heights.addElement(new Integer(rowHeight));
             total += rowHeight;
         }
@@ -263,6 +268,11 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
             g.fillRect(0, y, 3, rowHeight);
         }
 
+        if (photoAbove(item)) {
+            drawPhotoAbove(g, item, y, rowHeight, w, titleFont, smallFont);
+            return;
+        }
+
         // Every block is measured first so wrapped titles never run over the
         // source line or into the next row.
         Vector lines = null;
@@ -298,6 +308,58 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
 
         g.setColor(Ui.LINE);
         g.fillRect(textX, y + rowHeight - 1, w - textX - Ui.PAD, 1);
+    }
+
+    private boolean photoAbove(Item item) {
+        return settings().getLayout() == Settings.LAYOUT_ABOVE
+                && item.article.getImage().length() > 0;
+    }
+
+    /** Photo across the row, then the headline and its source below it. */
+    private void drawPhotoAbove(Graphics g, Item item, int y, int rowHeight,
+            int w, Font titleFont, Font smallFont) {
+        int width = w - 2 * Ui.PAD;
+        int photoY = y + ROW_PAD;
+        String url = item.article.getImage();
+        Image image = ImageLoader.getInstance().getLarge(url, width);
+
+        if (image == null && !ImageLoader.getInstance().isMissing(url, width)) {
+            ImageLoader.getInstance().requestLarge(url, width, PHOTO_H);
+        }
+
+        if (image != null) {
+            int ix = Ui.PAD + (width - image.getWidth()) / 2;
+            int iy = photoY + (PHOTO_H - image.getHeight()) / 2;
+            g.setColor(Ui.LINE);
+            g.drawRect(ix, iy, image.getWidth() - 1, image.getHeight() - 1);
+            g.drawImage(image, ix, iy, Graphics.TOP | Graphics.LEFT);
+        } else {
+            g.setColor(Ui.PANEL);
+            g.fillRect(Ui.PAD, photoY, width, PHOTO_H);
+            g.setColor(Ui.LINE);
+            g.drawRect(Ui.PAD, photoY, width - 1, PHOTO_H - 1);
+            g.setFont(settings().smallFont());
+            g.setColor(Ui.MUTED);
+            g.drawString("Loading picture…", w / 2, photoY + PHOTO_H / 2,
+                    Graphics.TOP | Graphics.HCENTER);
+        }
+
+        int textY = photoY + PHOTO_H + PHOTO_GAP;
+        int lineHeight = titleFont.getHeight() + 1;
+        Vector lines = Ui.wrap(item.article.getTitle(), titleFont, width);
+
+        g.setFont(titleFont);
+        g.setColor(Ui.INK);
+        for (int i = 0; i < lines.size(); i++) {
+            g.drawString((String) lines.elementAt(i), Ui.PAD, textY,
+                    Graphics.TOP | Graphics.LEFT);
+            textY += lineHeight;
+        }
+
+        drawMeta(g, item, textY + 4, Ui.PAD, width);
+
+        g.setColor(Ui.LINE);
+        g.fillRect(Ui.PAD, y + rowHeight - 1, width, 1);
     }
 
     /** Source name on the left, date on the right, never on top of each other. */
@@ -358,8 +420,11 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
                 || selected < 0 || selected >= items.size()) {
             return false;
         }
-        int textWidth = columnWidth();
         Item item = (Item) items.elementAt(selected);
+        if (photoAbove(item)) {
+            return false;
+        }
+        int textWidth = columnWidth();
         return Ui.needsMarquee(item.article.getTitle(), settings().titleFont(),
                 textWidth);
     }
@@ -401,7 +466,43 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
         midlet.showArticle(item.feed, item.article);
     }
 
+    private void openMenu() {
+        Vector menu = new Vector();
+        menu.addElement(new MenuCanvas.Item("Open", new Runnable() {
+            public void run() {
+                openSelected();
+            }
+        }));
+        menu.addElement(new MenuCanvas.Item("Refresh", new Runnable() {
+            public void run() {
+                midlet.reload(ArticlesCanvas.this);
+            }
+        }));
+        menu.addElement(new MenuCanvas.Item("All sources", new Runnable() {
+            public void run() {
+                midlet.showHome();
+            }
+        }));
+        menu.addElement(new MenuCanvas.Item("Back", new Runnable() {
+            public void run() {
+                midlet.showHome();
+            }
+        }));
+        midlet.getDisplay().setCurrent(new MenuCanvas(midlet, this, menu));
+    }
+
+    protected void onLeftSoftkey() {
+        openMenu();
+    }
+
+    protected void onRightSoftkey() {
+        midlet.showHome();
+    }
+
     protected void keyPressed(int keyCode) {
+        if (handleSoftkey(keyCode)) {
+            return;
+        }
         int action = action(keyCode);
         if (action == UP) {
             move(-1);
@@ -433,13 +534,4 @@ public class ArticlesCanvas extends BaseCanvas implements ImageLoader.Listener {
         }
     }
 
-    public void commandAction(Command c, Displayable d) {
-        if (c == openCommand) {
-            openSelected();
-        } else if (c == backCommand) {
-            midlet.showHome();
-        } else if (c == refreshCommand) {
-            midlet.reload(this);
-        }
-    }
 }

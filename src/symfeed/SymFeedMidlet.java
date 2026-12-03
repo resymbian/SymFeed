@@ -71,8 +71,10 @@ public class SymFeedMidlet extends MIDlet {
     }
 
     public void showAbout() {
+        String version = getAppProperty("MIDlet-Version");
         display.setCurrent(new InfoCanvas(this, "About symfeed",
-                "symfeed 1.1\n\nAn RSS and Atom reader for keypad phones. "
+                "symfeed " + (version == null ? "" : version)
+                + "\n\nAn RSS and Atom reader for keypad phones. "
                 + "Sources, settings and the aggregated feed live on the phone; "
                 + "articles are fetched when you open a source.\n\n"
                 + "Text size, long-title scrolling and every source are under "

@@ -14,10 +14,16 @@ public final class Settings {
     /** Long titles wrap and the row grows until the whole title is shown. */
     public static final int TITLES_WRAP = 1;
 
+    /** The list thumbnail sits to the left of the headline. */
+    public static final int LAYOUT_BESIDE = 0;
+    /** The lead picture spans the row with the headline underneath it. */
+    public static final int LAYOUT_ABOVE = 1;
+
     private static final String STORE = "symfeed-settings";
 
     private int textSize = SIZE_MEDIUM;
     private int titles = TITLES_SCROLL;
+    private int layout = LAYOUT_BESIDE;
 
     private Font bodyFont;
     private Font titleFont;
@@ -35,8 +41,18 @@ public final class Settings {
                 int newline = record.indexOf('\n');
                 settings.textSize = parse(record.substring(0, newline < 0
                         ? record.length() : newline), SIZE_MEDIUM);
-                settings.titles = newline < 0 ? TITLES_SCROLL : parse(
-                        record.substring(newline + 1), TITLES_SCROLL);
+                if (newline >= 0) {
+                    int second = record.indexOf('\n', newline + 1);
+                    if (second < 0) {
+                        settings.titles = parse(record.substring(newline + 1),
+                                TITLES_SCROLL);
+                    } else {
+                        settings.titles = parse(
+                                record.substring(newline + 1, second), TITLES_SCROLL);
+                        settings.layout = parse(record.substring(second + 1),
+                                LAYOUT_BESIDE);
+                    }
+                }
             }
         } catch (Exception e) {
             System.err.println("symfeed: cannot load settings: " + e);
@@ -62,7 +78,7 @@ public final class Settings {
             } catch (Exception ignored) {
             }
             store = RecordStore.openRecordStore(STORE, true);
-            byte[] data = (textSize + "\n" + titles).getBytes();
+            byte[] data = (textSize + "\n" + titles + "\n" + layout).getBytes();
             store.addRecord(data, 0, data.length);
         } catch (Exception e) {
             System.err.println("symfeed: cannot save settings: " + e);
@@ -105,6 +121,18 @@ public final class Settings {
 
     public String titlesName() {
         return titles == TITLES_SCROLL ? "Scroll" : "Wrap";
+    }
+
+    public int getLayout() {
+        return layout;
+    }
+
+    public void toggleLayout() {
+        layout = layout == LAYOUT_BESIDE ? LAYOUT_ABOVE : LAYOUT_BESIDE;
+    }
+
+    public String layoutName() {
+        return layout == LAYOUT_BESIDE ? "Photo left" : "Photo above";
     }
 
     private int sizeConstant() {

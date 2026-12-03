@@ -1,8 +1,6 @@
 package symfeed;
 
 import java.util.Vector;
-import javax.microedition.lcdui.Command;
-import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Graphics;
 
 /** Reader settings: text size, long-title carousel, about. */
@@ -10,15 +8,15 @@ public class SettingsCanvas extends BaseCanvas {
     private static final int ROW_H = 40;
     private static final int ROW_SIZE = 0;
     private static final int ROW_TITLES = 1;
-    private static final int ROW_ABOUT = 2;
-    private static final int ROW_BACK = 3;
+    private static final int ROW_LAYOUT = 2;
+    private static final int ROW_ABOUT = 3;
+    private static final int ROW_BACK = 4;
+    private static final int ROW_COUNT = 5;
 
     private int selected;
 
     public SettingsCanvas(SymFeedMidlet midlet) {
         super(midlet);
-        addCommand(backCommand);
-        setCommandListener(this);
     }
 
     protected void paint(Graphics g) {
@@ -28,7 +26,7 @@ public class SettingsCanvas extends BaseCanvas {
         Ui.header(g, "Settings", null, w);
 
         int top = contentTop();
-        for (int row = 0; row < 4; row++) {
+        for (int row = 0; row < ROW_COUNT; row++) {
             int y = top + row * ROW_H;
             boolean isSelected = row == selected;
             if (isSelected) {
@@ -53,9 +51,10 @@ public class SettingsCanvas extends BaseCanvas {
 
         g.setFont(settings().smallFont());
         g.setColor(Ui.MUTED);
-        Vector notes = Ui.wrap("Long titles can scroll in place or wrap and take "
-                + "the room they need.", settings().smallFont(), w - 2 * Ui.PAD);
-        int y = top + 4 * ROW_H + 12;
+        Vector notes = Ui.wrap("News can show the picture beside the headline or "
+                + "above it, with the title underneath.", settings().smallFont(),
+                w - 2 * Ui.PAD);
+        int y = top + ROW_COUNT * ROW_H + 12;
         for (int i = 0; i < notes.size(); i++) {
             g.drawString((String) notes.elementAt(i), Ui.PAD, y,
                     Graphics.TOP | Graphics.LEFT);
@@ -71,6 +70,8 @@ public class SettingsCanvas extends BaseCanvas {
                 return "Text size";
             case ROW_TITLES:
                 return "Long titles";
+            case ROW_LAYOUT:
+                return "News layout";
             case ROW_ABOUT:
                 return "About symfeed";
             default:
@@ -85,6 +86,9 @@ public class SettingsCanvas extends BaseCanvas {
         if (row == ROW_TITLES) {
             return settings().titlesName();
         }
+        if (row == ROW_LAYOUT) {
+            return settings().layoutName();
+        }
         return "";
     }
 
@@ -93,6 +97,8 @@ public class SettingsCanvas extends BaseCanvas {
             settings().setTextSize(settings().getTextSize() + direction);
         } else if (selected == ROW_TITLES) {
             settings().toggleTitles();
+        } else if (selected == ROW_LAYOUT) {
+            settings().toggleLayout();
         }
         settings().save();
         repaint();
@@ -101,14 +107,25 @@ public class SettingsCanvas extends BaseCanvas {
     private void move(int delta) {
         selected += delta;
         if (selected < 0) {
-            selected = 3;
-        } else if (selected > 3) {
+            selected = ROW_BACK;
+        } else if (selected > ROW_BACK) {
             selected = 0;
         }
         repaint();
     }
 
+    protected void onLeftSoftkey() {
+        change(1);
+    }
+
+    protected void onRightSoftkey() {
+        midlet.showHome();
+    }
+
     protected void keyPressed(int keyCode) {
+        if (handleSoftkey(keyCode)) {
+            return;
+        }
         int action = action(keyCode);
         if (action == UP) {
             move(-1);
@@ -124,17 +141,12 @@ public class SettingsCanvas extends BaseCanvas {
     }
 
     private void activate() {
-        if (selected == ROW_SIZE || selected == ROW_TITLES) {
+        if (selected == ROW_SIZE || selected == ROW_TITLES
+                || selected == ROW_LAYOUT) {
             change(1);
         } else if (selected == ROW_ABOUT) {
             midlet.showAbout();
         } else {
-            midlet.showHome();
-        }
-    }
-
-    public void commandAction(Command c, Displayable d) {
-        if (c == backCommand) {
             midlet.showHome();
         }
     }
