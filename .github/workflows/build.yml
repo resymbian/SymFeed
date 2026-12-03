@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: symfeed-build
   cancel-in-progress: true
 
 jobs:
