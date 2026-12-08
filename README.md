@@ -2,59 +2,24 @@
 
 # SymFeed
 
-A small RSS/Atom reader for keypad phones, built for the Nokia E51
-(240×320, MIDP 2.0 / CLDC 1.1) and the rest of the
-[resymbian](https://github.com/resymbian) collection.
+A small RSS/Atom reader for symbian s60 phones.
 
-It fetches feeds over HTTP(S) and draws its own full-screen interface: a
-start screen, an aggregated headline list with thumbnails and source names,
-and a light, paper-like reader that shows the article pictures. No scripts,
-no ads, no web view.
+Can use http or https.  
+
+**Built on GH Actions, reproducible builds**
 
 ## Features
 
-- **Full-screen UI of its own.** Every screen is a canvas on a white page:
-  a header, the scrolling list, a thin scrollbar and soft-key labels in the
-  bottom corners (`Options` on the left, `Back`/`Exit` on the right), like the
-  phone's own keys. No Symbian forms or hint lines in the way.
-- **Aggregated feed.** *All sources* mixes every feed round-robin, and each
-  row shows the source name next to the title and its picture, so you do not
-  have to enter a source to see what is new.
-- **Two list layouts.** *Photo left* (default) keeps the square thumbnail
-  beside the headline; **Photo above** puts the lead picture across the row
-  and the headline, source and date underneath it. Switch with **Options →
-  Settings → News layout**.
-- **Thumbnails.** Images advertised by the item (`media:thumbnail`,
-  `media:content`, image enclosures, Atom image links or the first `<img>` in
-  the description) are downloaded lazily and cropped to a square.
-- **Article pictures.** The reader opens with the cover picture and then the
-  other pictures the item carries (`media:content`, image enclosures and every
-  `<img>` in the body, relative URLs resolved), scaled to the screen width.
-  Pictures that fail to download disappear instead of leaving a hole.
-- **Readable text size.** Small / Medium / Large in **Options → Settings**;
-  the headline list and the reader both follow it.
-- **Long titles.** Choose how a title that does not fit behaves:
-  - *Scroll* (default): the selected title moves like a carousel, in one row.
-  - *Wrap*: the row grows and shows the whole title at once, with the source
-    and date on their own line below so they never overlap the text.
-- **HTTPS by default.** The new-source box already contains `https://` and
-  you can edit it; typing a bare host adds `https://` automatically.
-- **Encoding fixes.** The charset is read from the HTTP header, then from the
-  XML declaration; if they lie, the bytes decide (UTF-8 validation, Windows-1252
-  fallback). Named HTML entities (`&ntilde;`, `&eacute;`, curly quotes, dashes)
-  are decoded too.
-- **Source management**: add, remove, refresh one or refresh all. Sources are
-  kept on the phone in RMS, so they survive closing the app.
-- **Forgiving parser**: handles RSS 2.0, RSS 1.0 style `<item>` blocks, Atom,
-  CDATA, `content:encoded`, escaped HTML, unescaped ampersands and the common
-  date tags. No external XML library, so the JAR stays small.
+Has all features needed on a RSS reader:  
+- 4 view modes
+- Loads images and format  
+- Easy to use, full screen and much more  
+- Install it to see all features
 
 ## Install
 
-1. Download `SymFeed-<version>.jar` and `.jad` from the latest release.
-2. Copy both to the phone and open the `.jad` from the File Manager. If the
-   handset rejects the JAD, open the `.jar` directly.
-3. Launch **SymFeed** from the application menu, then **Options → Add source**.
+1. Download the .jar
+2. Install the .jar on the phone
 
 ## Using sources
 
@@ -66,13 +31,11 @@ https://hnrss.org/frontpage
 https://feeds.bbci.co.uk/news/rss.xml
 ```
 
-The app fetches it immediately to check that it is a feed and to read its
-title. `https://` depends on the phone's TLS support: S60 3rd Edition firmware
-often cannot negotiate modern certificates/ciphers, so for an old handset an
-`http://` URL may still be the only one that works. Edit the prefix when that
-is the case; a bare host defaults to `https://`.
+For https support you need the famous nnproject tls patch. Guides comng soon to the resymbian project.
 
-## Controls
+## Controls  
+
+(Is very easy to use, not needed to learn this)
 
 | Screen | Key / menu | Action |
 | --- | --- | --- |
